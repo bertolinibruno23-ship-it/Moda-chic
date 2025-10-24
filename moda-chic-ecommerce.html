@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Moda Chic — Loja</title>
+  <style>
+    :root{--accent:#d6336c;--muted:#666;--bg:#fafafa;--card:#fff}
+    *{box-sizing:border-box}
+    body{font-family:Arial, Helvetica, sans-serif; margin:0; background:var(--bg); color:#111}
+    header{background:#fff; padding:18px 20px; display:flex; align-items:center; justify-content:space-between}
+    .brand{display:flex; align-items:center; gap:12px}
+    .logo{width:46px; height:46px; background:linear-gradient(135deg,#ffb6c1,#ff8fa3); display:flex; align-items:center; justify-content:center; border-radius:10px; color:white; font-weight:700}
+    .search input{width:320px; padding:8px 10px; border-radius:8px; border:1px solid #e6e6e6}
+    .cart-btn{background:var(--accent); color:white; padding:10px 12px; border-radius:8px; border:none; cursor:pointer}
+    main{padding:20px; max-width:1000px; margin:0 auto}
+    .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:16px}
+    .card{background:var(--card); border-radius:10px; padding:12px; box-shadow:0 6px 14px rgba(0,0,0,0.06); display:flex; flex-direction:column}
+    .media{height:160px; border-radius:8px; background:#f4f4f4; display:flex; align-items:center; justify-content:center; margin-bottom:10px}
+    .title{font-weight:600; margin:0 0 6px}
+    .price{font-weight:700; color:var(--accent); margin-bottom:8px}
+    .actions{margin-top:auto; display:flex; gap:8px}
+    .btn{flex:1; padding:9px 10px; border-radius:8px; border:none; cursor:pointer}
+    .btn.secondary{background:#f2f2f2}
+    .cart-drawer{position:fixed; right:18px; top:80px; width:320px; max-height:80vh; background:var(--card); box-shadow:0 20px 40px rgba(0,0,0,0.12); border-radius:12px; padding:12px; overflow:auto; display:none;}
+    footer{padding:18px 20px; text-align:center; color:var(--muted); font-size:14px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">MC</div>
+      <div>
+        <div style="font-weight:700">Moda Chic</div>
+        <div style="font-size:12px;color:var(--muted)">Coleções selecionadas</div>
+      </div>
+    </div>
+    <div class="search"><input id="searchInput" placeholder="Pesquisar produtos..."></div>
+    <button class="cart-btn" id="openCartBtn">Carrinho (<span id="cartCount">0</span>)</button>
+  </header>
+
+  <main>
+    <h1>Moda Chic — Loja</h1>
+    <p>Preços em reais (R$). Loja de exemplo para o projeto.</p>
+    <section class="grid" id="productsGrid"></section>
+  </main>
+
+  <div id="cartDrawer" class="cart-drawer">
+    <h3 style="margin:0 0 8px">Seu Carrinho</h3>
+    <div id="cartItems"></div>
+    <div style="margin-top:12px; font-weight:700">Total: <span id="cartTotal">R$ 0,00</span></div>
+    <div style="display:flex; gap:8px; margin-top:12px">
+      <button class="btn" id="checkoutBtn">Finalizar Compra</button>
+      <button class="btn secondary" id="closeCartBtn">Fechar</button>
+    </div>
+  </div>
+
+  <footer>© Moda Chic — Todos os direitos reservados • Preços em reais (R$)</footer>
+
+<script>
+const products = [
+  {id:1, name:'Vestido Floral Midi', price:199.90, desc:'Vestido leve ideal para o dia.'},
+  {id:2, name:'Camiseta Básica', price:59.90, desc:'Algodão penteado, várias cores.'},
+  {id:3, name:'Jaqueta Jeans', price:249.00, desc:'Lavagem escura.'},
+  {id:4, name:'Calça Chino', price:129.50, desc:'Confortável e elegante.'},
+  {id:5, name:'Saia Plissada', price:149.90, desc:'Toque macio e caimento fluido.'},
+  {id:6, name:'Blazer Alfaiataria', price:299.00, desc:'Estruturado para ocasiões formais.'}
+];
+
+const cart = {};
+
+function formatBRL(value){
+  return value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+}
+
+function renderProducts(list){
+  const grid = document.getElementById('productsGrid');
+  grid.innerHTML = '';
+  list.forEach(p=>{
+    const card = document.createElement('div'); card.className='card';
+    const media = document.createElement('div'); media.className='media';
+    media.innerHTML = '<span style="color:#bbb">Imagem</span>';
+    const title = document.createElement('h4'); title.className='title'; title.textContent = p.name;
+    const price = document.createElement('div'); price.className='price'; price.textContent = formatBRL(p.price);
+    const meta = document.createElement('div'); meta.className='meta'; meta.textContent = p.desc;
+    const actions = document.createElement('div'); actions.className='actions';
+    const addBtn = document.createElement('button'); addBtn.className='btn'; addBtn.textContent='Adicionar ao carrinho';
+    addBtn.onclick = ()=> addToCart(p.id);
+    actions.appendChild(addBtn);
+    card.appendChild(media); card.appendChild(title); card.appendChild(price); card.appendChild(meta); card.appendChild(actions);
+    grid.appendChild(card);
+  });
+}
+
+function addToCart(id){
+  if(!cart[id]) cart[id]=0; cart[id]+=1; updateCartUI();
+}
+
+function removeFromCart(id){ delete cart[id]; updateCartUI(); }
+
+function changeQty(id, qty){ if(qty<=0) { removeFromCart(id); return; } cart[id]=qty; updateCartUI(); }
+
+function updateCartUI(){
+  const itemsContainer = document.getElementById('cartItems');
+  itemsContainer.innerHTML='';
+  let total=0, count=0;
+  Object.keys(cart).forEach(key=>{
+    const id = Number(key);
+    const prod = products.find(p=>p.id===id);
+    const qty = cart[key];
+    const line = document.createElement('div'); line.className='cart-item';
+    line.style.display='flex'; line.style.justifyContent='space-between'; line.style.padding='8px 0'; line.style.borderBottom='1px dashed #eee';
+    line.innerHTML = `<div><div style="font-weight:600">${prod.name}</div><div style="font-size:13px;color:#666">${formatBRL(prod.price)} • x${qty}</div></div><div style="text-align:right"><div style="font-weight:700">${formatBRL(prod.price*qty)}</div><div style="margin-top:8px; display:flex; gap:6px; justify-content:flex-end"><button onclick="changeQty(${id}, ${qty-1})" class="btn secondary" style="padding:6px">-</button><button onclick="changeQty(${id}, ${qty+1})" class="btn" style="padding:6px">+</button><button onclick="removeFromCart(${id})" class="btn secondary" style="padding:6px">Remover</button></div></div>`;
+    itemsContainer.appendChild(line);
+    total += prod.price * qty;
+    count += qty;
+  });
+  document.getElementById('cartTotal').textContent = formatBRL(total);
+  document.getElementById('cartCount').textContent = count;
+}
+
+document.getElementById('searchInput').addEventListener('input', (e)=>{
+  const q = e.target.value.trim().toLowerCase();
+  if(!q) renderProducts(products);
+  else renderProducts(products.filter(p=> p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q)));
+});
+
+document.getElementById('openCartBtn').addEventListener('click', ()=>{ document.getElementById('cartDrawer').style.display='block'; });
+document.getElementById('closeCartBtn').addEventListener('click', ()=>{ document.getElementById('cartDrawer').style.display='none'; });
+
+document.getElementById('checkoutBtn').addEventListener('click', ()=>{
+  const count = Object.values(cart).reduce((s,v)=>s+v,0);
+  if(count===0){ alert('Seu carrinho está vazio.'); return; }
+  alert('Obrigado pela compra! (simulação)\nTotal: ' + document.getElementById('cartTotal').textContent);
+  for(const k of Object.keys(cart)) delete cart[k]; updateCartUI(); document.getElementById('cartDrawer').style.display='none';
+});
+
+renderProducts(products);
+updateCartUI();
+</script>
+</body>
+</html>
